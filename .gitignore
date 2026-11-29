@@ -1,0 +1,10 @@
+# Arquivos de compilacao
+build/
+
+# Arquivos temporarios
+*.o
+*.out
+*.exe
+
+# Configuracoes locais do VS Code
+.vscode/
