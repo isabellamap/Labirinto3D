@@ -15,7 +15,6 @@ class SceneParser
 {
 private:
 
-    // Remove espaços do início e do final de uma linha.
     static std::string trim(const std::string& texto)
     {
         size_t inicio = texto.find_first_not_of(" \t\r");
@@ -28,7 +27,6 @@ private:
         return texto.substr(inicio, fim - inicio + 1);
     }
 
-    // Lê e valida uma cor RGB.
     static CorRGB lerCor(const std::string& texto)
     {
         std::stringstream ss(texto);
@@ -48,33 +46,54 @@ private:
                     throw std::runtime_error("Cor RGB invalida.");
             }
 
-            int valor = std::stoi(parte);
+            int valor;
+
+            try
+            {
+                valor = std::stoi(parte);
+            }
+            catch (...)
+            {
+                throw std::runtime_error("Valor RGB invalido.");
+            }
 
             if (valor < 0 || valor > 255)
-                throw std::runtime_error("Cor RGB deve estar entre 0 e 255.");
+                throw std::runtime_error(
+                    "Cor RGB deve estar entre 0 e 255.");
 
             valores.push_back(valor);
         }
 
         if (valores.size() != 3)
-            throw std::runtime_error("A cor precisa ter tres valores RGB.");
+            throw std::runtime_error(
+                "A cor precisa ter tres valores RGB.");
 
         return {valores[0], valores[1], valores[2]};
     }
 
-    // Verifica se todas as configurações obrigatórias foram informadas.
-    static void validarConfiguracoes(const Scene& cena)
+    static void validarConfiguracoes(
+        const Scene& cena,
+        bool NO, bool SO, bool WE, bool EA,
+        bool F, bool C)
     {
-        if (cena.texturaNO.empty() ||
-            cena.texturaSO.empty() ||
-            cena.texturaWE.empty() ||
-            cena.texturaEA.empty())
+        if (!NO || !SO || !WE || !EA || !F || !C)
         {
-            throw std::runtime_error("Faltam texturas obrigatorias.");
+            throw std::runtime_error(
+                "Faltam configuracoes obrigatorias no arquivo .cub.");
         }
     }
 
-    // Verifica os caracteres e a posição inicial do jogador.
+    static bool ehLinhaMapa(const std::string& linha)
+{
+    std::string conteudo = trim(linha);
+
+    if (conteudo.empty())
+        return false;
+
+    char primeiro = conteudo[0];
+
+    return primeiro == '0' || primeiro == '1';
+}
     static void validarMapa(Scene& cena)
     {
         if (cena.mapa.empty())
@@ -88,17 +107,13 @@ private:
             {
                 char& caractere = cena.mapa[y][x];
 
-                if (caractere == 'N' ||
-                    caractere == 'S' ||
-                    caractere == 'E' ||
-                    caractere == 'W')
+                if (caractere == 'N' || caractere == 'S' ||
+                    caractere == 'E' || caractere == 'W')
                 {
                     quantidadeJogadores++;
 
                     cena.jogador = {x, y, caractere};
 
-                    // Depois de registrar a posição,
-                    // o local passa a ser considerado espaço livre.
                     caractere = '0';
                 }
                 else if (caractere != '0' &&
@@ -120,7 +135,6 @@ private:
         validarFechamento(cena.mapa, cena.jogador);
     }
 
-    // Verifica se o jogador consegue alcançar uma área aberta do mapa.
     static void validarFechamento(
         const std::vector<std::string>& mapa,
         const JogadorInicial& jogador)
@@ -134,7 +148,6 @@ private:
                 largura = static_cast<int>(linha.size());
         }
 
-        // Cria uma área extra de espaços ao redor do mapa.
         std::vector<std::string> area(
             altura + 2,
             std::string(largura + 2, ' ')
@@ -149,6 +162,7 @@ private:
         }
 
         std::queue<std::pair<int, int>> fila;
+
         std::vector<std::vector<bool>> visitado(
             altura + 2,
             std::vector<bool>(largura + 2, false)
@@ -200,7 +214,6 @@ private:
 
 public:
 
-    // Lê o arquivo .cub e retorna os dados da cena.
     static Scene carregar(const std::string& caminho)
     {
         std::ifstream arquivo(caminho);
@@ -216,60 +229,121 @@ public:
         std::string linha;
         bool iniciouMapa = false;
 
+        bool NO = false;
+        bool SO = false;
+        bool WE = false;
+        bool EA = false;
+        bool F = false;
+        bool C = false;
+
         while (std::getline(arquivo, linha))
         {
             if (!iniciouMapa)
             {
-                linha = trim(linha);
+                std::string conteudo = trim(linha);
 
-                if (linha.empty())
+                if (conteudo.empty())
                     continue;
 
-                std::stringstream ss(linha);
+                if (ehLinhaMapa(linha))
+                {
+                    iniciouMapa = true;
+                    cena.mapa.push_back(linha);
+                    continue;
+                }
+
+                std::stringstream ss(conteudo);
                 std::string identificador;
                 ss >> identificador;
 
                 if (identificador == "NO")
-                    ss >> cena.texturaNO;
+                {
+                    if (NO)
+                        throw std::runtime_error("Textura NO duplicada.");
+
+                    if (!(ss >> cena.texturaNO))
+                        throw std::runtime_error("Caminho da textura NO ausente.");
+
+                    NO = true;
+                }
                 else if (identificador == "SO")
-                    ss >> cena.texturaSO;
+                {
+                    if (SO)
+                        throw std::runtime_error("Textura SO duplicada.");
+
+                    if (!(ss >> cena.texturaSO))
+                        throw std::runtime_error("Caminho da textura SO ausente.");
+
+                    SO = true;
+                }
                 else if (identificador == "WE")
-                    ss >> cena.texturaWE;
+                {
+                    if (WE)
+                        throw std::runtime_error("Textura WE duplicada.");
+
+                    if (!(ss >> cena.texturaWE))
+                        throw std::runtime_error("Caminho da textura WE ausente.");
+
+                    WE = true;
+                }
                 else if (identificador == "EA")
-                    ss >> cena.texturaEA;
+                {
+                    if (EA)
+                        throw std::runtime_error("Textura EA duplicada.");
+
+                    if (!(ss >> cena.texturaEA))
+                        throw std::runtime_error("Caminho da textura EA ausente.");
+
+                    EA = true;
+                }
                 else if (identificador == "F")
                 {
+                    if (F)
+                        throw std::runtime_error("Cor do chao duplicada.");
+
                     std::string valores;
                     std::getline(ss, valores);
+
                     cena.corChao = lerCor(valores);
+                    F = true;
                 }
                 else if (identificador == "C")
                 {
+                    if (C)
+                        throw std::runtime_error("Cor do teto duplicada.");
+
                     std::string valores;
                     std::getline(ss, valores);
+
                     cena.corTeto = lerCor(valores);
-                }
-                else if (identificador[0] == '1' ||
-                         identificador[0] == '0' ||
-                         identificador[0] == ' ')
-                {
-                    iniciouMapa = true;
-                    cena.mapa.push_back(linha);
+                    C = true;
                 }
                 else
                 {
                     throw std::runtime_error(
                         "Configuracao desconhecida: " + identificador);
                 }
+
+                std::string extra;
+
+                if ((identificador == "NO" || identificador == "SO" ||
+                     identificador == "WE" || identificador == "EA") &&
+                    (ss >> extra))
+                {
+                    throw std::runtime_error(
+                        "Configuracao possui argumentos extras: " +
+                        identificador);
+                }
             }
             else
             {
-                if (!linha.empty() && linha.find_first_not_of(" \t\r") != std::string::npos)
+                if (!trim(linha).empty())
                     cena.mapa.push_back(linha);
             }
         }
 
-        validarConfiguracoes(cena);
+        validarConfiguracoes(cena, NO, SO, WE, EA, F, C);
+
         validarMapa(cena);
 
         return cena;
