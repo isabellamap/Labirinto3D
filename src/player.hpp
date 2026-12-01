@@ -5,8 +5,8 @@
 #include <cmath>
 #include <string>
 #include <vector>
+#include <algorithm>
 
-// Representa e controla o jogador dentro do labirinto.
 class Player
 {
 private:
@@ -20,19 +20,19 @@ private:
     int origemY;
     int tamanhoCelula;
 
-    // Referência ao mapa carregado pelo SceneParser.
-    const std::vector<std::string> &mapa;
+    const std::vector<std::string>& mapa;
 
-    // Verifica se uma posição está dentro de uma parede.
     bool ehParede(float x, float y) const
     {
         float pontosX[4] = {
             x - raioColisao, x + raioColisao,
-            x - raioColisao, x + raioColisao};
+            x - raioColisao, x + raioColisao
+        };
 
         float pontosY[4] = {
             y - raioColisao, y - raioColisao,
-            y + raioColisao, y + raioColisao};
+            y + raioColisao, y + raioColisao
+        };
 
         for (int i = 0; i < 4; i++)
         {
@@ -57,12 +57,11 @@ private:
     }
 
 public:
-    // Recebe o mapa e a posição inicial definidos no .cub.
     Player(
         int x,
         int y,
         int tamanho,
-        const std::vector<std::string> &mapaCena,
+        const std::vector<std::string>& mapaCena,
         int jogadorX,
         int jogadorY,
         char direcaoInicial)
@@ -74,9 +73,9 @@ public:
 
         posicao = {
             origemX + (jogadorX + 0.5f) * tamanhoCelula,
-            origemY + (jogadorY + 0.5f) * tamanhoCelula};
+            origemY + (jogadorY + 0.5f) * tamanhoCelula
+        };
 
-        // Converte a direção inicial em ângulo.
         switch (direcaoInicial)
         {
         case 'N':
@@ -99,13 +98,16 @@ public:
 
         direcao = {
             static_cast<float>(cos(angulo)),
-            static_cast<float>(sin(angulo))};
+            static_cast<float>(sin(angulo))
+        };
 
         raioColisao = 8.0f;
     }
 
-    // Atualiza a movimentação e a rotação do jogador.
-    void atualizar(float tempo, float velocidade, float velocidadeRotacao)
+    void atualizar(
+        float tempo,
+        float velocidade,
+        float velocidadeRotacao)
     {
         float deslocamento = velocidade * tempo;
         float rotacao = velocidadeRotacao * tempo;
@@ -116,8 +118,8 @@ public:
         if (IsKeyDown(KEY_RIGHT))
             angulo += rotacao;
 
-        direcao.x = cos(angulo);
-        direcao.y = sin(angulo);
+        direcao.x = static_cast<float>(cos(angulo));
+        direcao.y = static_cast<float>(sin(angulo));
 
         Vector2 movimento = {0.0f, 0.0f};
 
@@ -147,18 +149,35 @@ public:
 
         float comprimento = sqrt(
             movimento.x * movimento.x +
-            movimento.y * movimento.y);
+            movimento.y * movimento.y
+        );
 
-        if (comprimento > 0.0f)
+        if (comprimento <= 0.0f)
+            return;
+
+        movimento.x /= comprimento;
+        movimento.y /= comprimento;
+
+        // Divide o deslocamento em pequenos passos.
+        // Isso reduz o risco de atravessar paredes.
+        const float tamanhoPasso = 4.0f;
+
+        int quantidadePassos = std::max(
+            1,
+            static_cast<int>(ceil(deslocamento / tamanhoPasso))
+        );
+
+        float passoX = movimento.x * deslocamento / quantidadePassos;
+        float passoY = movimento.y * deslocamento / quantidadePassos;
+
+        for (int i = 0; i < quantidadePassos; i++)
         {
-            movimento.x /= comprimento;
-            movimento.y /= comprimento;
-
-            float proximoX = posicao.x + movimento.x * deslocamento;
-            float proximoY = posicao.y + movimento.y * deslocamento;
+            float proximoX = posicao.x + passoX;
 
             if (!ehParede(proximoX, posicao.y))
                 posicao.x = proximoX;
+
+            float proximoY = posicao.y + passoY;
 
             if (!ehParede(posicao.x, proximoY))
                 posicao.y = proximoY;
