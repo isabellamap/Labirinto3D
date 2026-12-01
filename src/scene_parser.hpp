@@ -83,17 +83,33 @@ private:
         }
     }
 
+    // Verifica se o arquivo da textura existe e pode ser aberto.
+    static void validarTextura(
+        const std::string& identificador,
+        const std::string& caminho)
+    {
+        std::ifstream arquivoTextura(caminho);
+
+        if (!arquivoTextura.is_open())
+        {
+            throw std::runtime_error(
+                "Nao foi possivel abrir a textura " +
+                identificador + ": " + caminho);
+        }
+    }
+
     static bool ehLinhaMapa(const std::string& linha)
-{
-    std::string conteudo = trim(linha);
+    {
+        std::string conteudo = trim(linha);
 
-    if (conteudo.empty())
-        return false;
+        if (conteudo.empty())
+            return false;
 
-    char primeiro = conteudo[0];
+        char primeiro = conteudo[0];
 
-    return primeiro == '0' || primeiro == '1';
-}
+        return primeiro == '0' || primeiro == '1';
+    }
+
     static void validarMapa(Scene& cena)
     {
         if (cena.mapa.empty())
@@ -343,6 +359,12 @@ public:
         }
 
         validarConfiguracoes(cena, NO, SO, WE, EA, F, C);
+
+        // Valida as quatro texturas antes de considerar a cena carregada.
+        validarTextura("NO", cena.texturaNO);
+        validarTextura("SO", cena.texturaSO);
+        validarTextura("WE", cena.texturaWE);
+        validarTextura("EA", cena.texturaEA);
 
         validarMapa(cena);
 
